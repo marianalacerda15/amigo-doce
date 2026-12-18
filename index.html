@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Amigo Doce</title>
+  <style>
+    :root { color-scheme: light; }
+    body { margin:0; min-height:100vh; display:grid; place-items:center; background:#fff7ed; font-family:system-ui,-apple-system,"Segoe UI",sans-serif; color:#3f2a20; }
+    main { width:min(560px,calc(100% - 40px)); text-align:center; background:white; border-radius:24px; padding:32px 24px; box-shadow:0 16px 50px rgba(120,53,15,.12); }
+    h1 { margin-top:0; color:#c2410c; }
+    .name { display:inline-block; margin:18px 0 8px; padding:14px 18px; border-radius:16px; background:#ffedd5; font-size:clamp(28px,8vw,44px); font-weight:800; }
+    .small { color:#7c2d12; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Amigo Doce</h1>
+    <div id="content"><p class="small">Esta página só mostra o resultado quando aberta pelo seu link individual.</p></div>
+  </main>
+  <script>
+    const $ = document.getElementById('content');
+    const bytesToBase64Url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+    const base64UrlToBytes = (value) => {
+      const base64 = value.replace(/-/g,'+').replace(/_/g,'/') + '='.repeat((4 - value.length % 4) % 4);
+      return Uint8Array.from(atob(base64), c => c.charCodeAt(0));
+    };
+
+    async function reveal() {
+      if (!location.hash || location.hash.length < 2) return;
+      try {
+        const [keyText, payloadText] = location.hash.slice(1).split('.');
+        if (!keyText || !payloadText) throw new Error('Link incompleto');
+        const key = await crypto.subtle.importKey('raw', base64UrlToBytes(keyText), 'AES-GCM', false, ['decrypt']);
+        const payload = base64UrlToBytes(payloadText);
+        const iv = payload.slice(0,12);
+        const data = payload.slice(12);
+        const plaintext = await crypto.subtle.decrypt({name:'AES-GCM',iv}, key, data);
+        const result = JSON.parse(new TextDecoder().decode(plaintext));
+        $.innerHTML = `<p>Olá, <strong>${escapeHtml(result.name)}</strong>!</p><p>Você tirou:</p><div class="name">${escapeHtml(result.receiver)}</div><p class="small">Guarde segredo!</p>`;
+      } catch (error) {
+        $.innerHTML = '<p class="small">Este link não é válido ou está incompleto.</p>';
+      }
+    }
+
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    reveal();
+  </script>
+</body>
+</html>
